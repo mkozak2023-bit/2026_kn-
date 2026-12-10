@@ -1,0 +1,63 @@
+# Workflow створено на основі шаблону "Python application" з вкладки Actions.
+# Він встановлює залежності, перевіряє код flake8, запускає програму з
+# попередньої лабораторної та тести з lab07 (з підрахунком покриття коду).
+
+name: Python application (lab07 tests)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch: # дозволяє також запускати вручну
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install flake8 pytest pytest-cov
+        if [ -f lab07/requirements.txt ]; then pip install -r lab07/requirements.txt; fi
+
+    - name: Lint with flake8
+      run: |
+        # зупиняємо збірку, якщо є синтаксичні помилки або невизначені імена
+        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+        # решта зауважень лише виводиться як попередження
+        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+    # Запускаємо програму з попередньої лабораторної (клас MyName, лаб. 2)
+    - name: Run Python
+      run: |
+        cd lab08
+        python ./my_name.py
+        echo "--- Вміст users.txt ---"
+        cat users.txt
+
+    # Запускаємо інтеграційні тести з lab07 та рахуємо покриття коду
+    - name: Test with pytest
+      run: |
+        cd lab07
+        pytest -v --cov=app --cov-report=term-missing --cov-report=xml
+
+    - name: Coverage summary
+      if: always()
+      run: |
+        cd lab07
+        echo "### Покриття коду lab07" >> $GITHUB_STEP_SUMMARY
+        echo '```text' >> $GITHUB_STEP_SUMMARY
+        python -m coverage report -m >> $GITHUB_STEP_SUMMARY
+        echo '```' >> $GITHUB_STEP_SUMMARY

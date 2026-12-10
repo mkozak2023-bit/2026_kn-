@@ -1,0 +1,31 @@
+# Workflow, що запускається за розкладом (cron) і вручну.
+# '30 21 * * 4' = щочетверга о 21:30 UTC (23:30 за Києвом), перевірено на crontab.guru.
+
+name: Cron workflow
+
+on:
+  schedule:
+    - cron: '30 21 * * 4'
+  workflow_dispatch:
+
+jobs:
+  scheduled_run:
+    name: Scheduled run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show trigger
+        run: |
+          echo "Подія запуску: ${{ github.event_name }}"
+          echo "Час запуску (UTC): $(date -u)"
+
+      # Цей крок виконується тільки при запуску за розкладом
+      - name: Only on schedule
+        if: github.event_name == 'schedule'
+        run: echo "Запуск за розкладом cron"
+
+      - name: Run Python
+        run: |
+          cd lab08
+          python3 ./my_name.py
