@@ -6,6 +6,7 @@ from flask import Flask, jsonify, request
 
 
 def init_db(db_path: Path) -> None:
+    """Створює таблицю tasks, якщо її ще немає."""
     with sqlite3.connect(db_path) as connection:
         connection.execute(
             "CREATE TABLE IF NOT EXISTS tasks "
@@ -14,6 +15,7 @@ def init_db(db_path: Path) -> None:
 
 
 def export_tasks(db_path: Path, export_path: Path) -> None:
+    """Записує всі завдання з бази у JSON-файл (файл повністю перезаписується)."""
     with sqlite3.connect(db_path) as connection:
         rows = connection.execute(
             "SELECT id, title FROM tasks ORDER BY id"
@@ -38,9 +40,8 @@ def create_app(db_path: Path, export_path: Path) -> Flask:
 
     @app.post("/tasks")
     def create_task():
-        data = request.get_json(silent=True)
-        title = data.get("title") if isinstance(data, dict) else None
-        title = title.strip() if isinstance(title, str) else ""
+        data = request.get_json(silent=True) or {}
+        title = data.get("title", "").strip()
         if not title:
             return jsonify({"error": "Поле title є обов'язковим"}), 400
 
@@ -50,13 +51,17 @@ def create_app(db_path: Path, export_path: Path) -> Flask:
         export_tasks(db_path, export_path)
         return jsonify({"id": task_id, "title": title}), 201
 
+    # Новий маршрут: видалення завдання за id
     @app.delete("/tasks/<int:task_id>")
-    def delete_task(task_id):
+    def delete_task(task_id: int):
         with sqlite3.connect(db_path) as connection:
             cursor = connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-        if cursor.rowcount == 0:
-            return jsonify({"error": "Завдання не знайдено"}), 404
+            deleted = cursor.rowcount
+        if deleted == 0:
+            return jsonify({"error": f"Завдання з id={task_id} не знайдено"}), 404
+
+        # Після видалення оновлюємо JSON-файл, щоб він збігався з базою
         export_tasks(db_path, export_path)
-        return "", 204
+        return jsonify({"deleted": task_id}), 200
 
     return app
